@@ -1,0 +1,389 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProjectStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum AssetType {
+  IMAGE
+  VIDEO
+  AUDIO
+  OTHER
+}
+
+enum TransitionCategory {
+  MORPHING
+  DISSOLVE
+  GLITCH
+  PARTICLE
+  SMEAR
+  CAMERA_3D
+  LIGHT_LEAK
+  CUSTOM
+}
+
+enum GenerationStatus {
+  PENDING
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ExportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ModelType {
+  VIDEO
+  LLM
+  VLM
+  IMAGE
+  MOCK
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  avatarUrl    String?  @map("avatar_url")
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  projects      Project[]
+  assets        Asset[]
+  prompts       PromptRecord[]
+  modelConfigs  ModelConfig[]
+  costRecords   CostRecord[]
+  integration   UserIntegration?
+
+  @@map("users")
+}
+
+model UserIntegration {
+  id              String   @id @default(cuid())
+  userId          String   @unique @map("user_id")
+  dmxApiKeyEnc    String?  @map("dmx_api_key_enc") @db.Text
+  dmxBaseUrl      String?  @map("dmx_base_url")
+  cosSecretIdEnc  String?  @map("cos_secret_id_enc") @db.Text
+  cosSecretKeyEnc String?  @map("cos_secret_key_enc") @db.Text
+  cosBucket       String?  @map("cos_bucket")
+  cosRegion       String?  @default("ap-guangzhou") @map("cos_region")
+  cosPrefix       String?  @map("cos_prefix")
+  cosCdnDomain    String?  @map("cos_cdn_domain")
+  useOwnCos       Boolean  @default(false) @map("use_own_cos")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_integrations")
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  userId      String        @map("user_id")
+  name        String
+  description String?
+  targetPlatform String?     @map("target_platform")
+  aspectRatio String        @default("9:16") @map("aspect_ratio")
+  status      ProjectStatus @default(DRAFT)
+  canvasState Json?         @map("canvas_state")
+  deletedAt   DateTime?     @map("deleted_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assets      Asset[]
+  framePairs  ProjectFramePair[]
+  tasks       GenerationTask[]
+  timelines   Timeline[]
+  prompts     PromptRecord[]
+  costs       CostRecord[]
+  exportJobs  ExportJob[]
+
+  @@index([userId, status])
+  @@map("projects")
+}
+
+model Asset {
+  id            String    @id @default(cuid())
+  userId        String    @map("user_id")
+  projectId     String?   @map("project_id")
+  type          AssetType
+  originalName  String    @map("original_name")
+  mimeType      String    @map("mime_type")
+  sizeBytes     BigInt    @map("size_bytes")
+  width         Int?
+  height        Int?
+  storagePath   String    @map("storage_path")
+  thumbnailPath String?   @map("thumbnail_path")
+  metadata      Json      @default("{}")
+  sourceAssetId String?   @map("source_asset_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project         Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  firstFramePairs ProjectFramePair[] @relation("FirstFrame")
+  lastFramePairs  ProjectFramePair[] @relation("LastFrame")
+  clips           TimelineClip[]
+
+  @@index([userId, type])
+  @@index([projectId])
+  @@map("assets")
+}
+
+model ProjectFramePair {
+  id             String   @id @default(cuid())
+  projectId      String   @map("project_id")
+  firstFrameId   String   @map("first_frame_id")
+  lastFrameId    String   @map("last_frame_id")
+  sortOrder      Int      @default(0) @map("sort_order")
+  firstFrameDesc String?  @map("first_frame_desc")
+  lastFrameDesc  String?  @map("last_frame_desc")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  project      Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  firstFrame   Asset            @relation("FirstFrame", fields: [firstFrameId], references: [id])
+  lastFrame    Asset            @relation("LastFrame", fields: [lastFrameId], references: [id])
+  tasks        GenerationTask[]
+  promptRecords PromptRecord[]
+
+  @@index([projectId, sortOrder])
+  @@map("project_frame_pairs")
+}
+
+model TransitionTemplate {
+  id             String             @id @default(cuid())
+  name           String
+  slug           String             @unique
+  category       TransitionCategory
+  description    String?
+  promptTemplate String             @map("prompt_template")
+  parameters     Json               @default("[]")
+  durationMs     Int                @default(5000) @map("duration_ms")
+  isBuiltin      Boolean            @default(true) @map("is_builtin")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  tasks   GenerationTask[]
+  prompts PromptRecord[]
+
+  @@index([category, isBuiltin])
+  @@map("transition_templates")
+}
+
+model GenerationTask {
+  id           String           @id @default(cuid())
+  projectId    String           @map("project_id")
+  framePairId  String?          @map("frame_pair_id")
+  templateId   String?          @map("template_id")
+  modelConfigId String?         @map("model_config_id")
+  status       GenerationStatus @default(PENDING)
+  prompt       String
+  parameters   Json             @default("{}")
+  externalTaskId String?         @map("external_task_id")
+  progress     Int              @default(0)
+  priority     Int              @default(0)
+  retryCount   Int              @default(0) @map("retry_count")
+  maxRetries   Int              @default(3) @map("max_retries")
+  errorMessage String?          @map("error_message")
+  queuedAt     DateTime?        @map("queued_at")
+  startedAt    DateTime?        @map("started_at")
+  completedAt  DateTime?        @map("completed_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  framePair   ProjectFramePair?   @relation(fields: [framePairId], references: [id], onDelete: SetNull)
+  template    TransitionTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  modelConfig ModelConfig?        @relation(fields: [modelConfigId], references: [id], onDelete: SetNull)
+  results     GenerationResult[]
+  costs       CostRecord[]
+
+  @@index([projectId, status])
+  @@map("generation_tasks")
+}
+
+model GenerationResult {
+  id             String   @id @default(cuid())
+  taskId         String   @map("task_id")
+  videoPath      String   @map("video_path")
+  thumbnailPath  String?  @map("thumbnail_path")
+  durationMs     Int?     @map("duration_ms")
+  width          Int?
+  height         Int?
+  score          Float?
+  evaluation     Json            @default("{}")
+  metadata       Json     @default("{}")
+  deletedAt      DateTime?       @map("deleted_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  task  GenerationTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  clips TimelineClip[]
+
+  @@index([taskId])
+  @@map("generation_results")
+}
+
+model Timeline {
+  id        String   @id @default(cuid())
+  projectId String   @map("project_id")
+  name      String   @default("Main Timeline")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  project Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  clips   TimelineClip[]
+  exportJobs ExportJob[]
+
+  @@index([projectId])
+  @@map("timelines")
+}
+
+model TimelineClip {
+  id             String   @id @default(cuid())
+  timelineId     String   @map("timeline_id")
+  assetId        String?  @map("asset_id")
+  resultId       String?  @map("result_id")
+  trackIndex     Int      @default(0) @map("track_index")
+  startMs        Int      @default(0) @map("start_ms")
+  durationMs     Int      @default(5000) @map("duration_ms")
+  sortOrder      Int      @default(0) @map("sort_order")
+  settings       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  timeline Timeline          @relation(fields: [timelineId], references: [id], onDelete: Cascade)
+  asset    Asset?            @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  result   GenerationResult? @relation(fields: [resultId], references: [id], onDelete: SetNull)
+
+  @@index([timelineId, trackIndex, sortOrder])
+  @@map("timeline_clips")
+}
+
+model PromptRecord {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  projectId   String?  @map("project_id")
+  framePairId String?  @map("frame_pair_id")
+  templateId  String?  @map("template_id")
+  prompt      String
+  variables   Json     @default("{}")
+  isFavorite  Boolean  @default(false) @map("is_favorite")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  framePair ProjectFramePair?   @relation(fields: [framePairId], references: [id], onDelete: SetNull)
+  template  TransitionTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isFavorite])
+  @@map("prompt_records")
+}
+
+model ModelConfig {
+  id               String   @id @default(cuid())
+  userId           String?  @map("user_id")
+  name             String
+  slug             String   @unique
+  provider         String
+  type             ModelType @default(MOCK)
+  description      String?
+  modelId          String   @map("model_id")
+  apiBaseUrl       String?  @map("api_base_url")
+  maxDuration      Float    @default(10) @map("max_duration")
+  maxFps           Int      @default(30) @map("max_fps")
+  pricingPerSecond Float?   @map("pricing_per_second")
+  pricingPerGen    Float?   @map("pricing_per_gen")
+  currency         String   @default("USD")
+  defaultParams     Json     @default("{}") @map("default_params")
+  callCount         Int      @default(0) @map("call_count")
+  successCount      Int      @default(0) @map("success_count")
+  failureCount      Int      @default(0) @map("failure_count")
+  isEnabled        Boolean  @default(true) @map("is_enabled")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  user  User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks GenerationTask[]
+
+  @@index([provider, isEnabled])
+  @@map("model_configs")
+}
+
+model CostRecord {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  projectId String?  @map("project_id")
+  taskId    String?  @map("task_id")
+  modelSlug String   @map("model_slug")
+  units     Float
+  unitCost  Float    @map("unit_cost")
+  totalCost Float    @map("total_cost")
+  currency  String   @default("USD")
+  billedAt  DateTime @default(now()) @map("billed_at")
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task    GenerationTask? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId, billedAt])
+  @@map("cost_records")
+}
+
+model ExportJob {
+  id           String       @id @default(cuid())
+  projectId    String       @map("project_id")
+  timelineId   String       @map("timeline_id")
+  status       ExportStatus @default(PENDING)
+  progress     Int          @default(0)
+  outputPath   String?      @map("output_path")
+  errorMessage String?      @map("error_message")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  completedAt  DateTime?    @map("completed_at")
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  timeline Timeline @relation(fields: [timelineId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status])
+  @@map("export_jobs")
+}
+
+model PromptAsset {
+  id           String   @id @default(cuid())
+  category     String
+  tags         Json     @default("[]")
+  title        String
+  promptZh     String   @db.Text
+  promptEn     String?  @db.Text
+  description  String?
+  difficulty   String   @default("medium")
+  source       String?
+  referenceUrl String?
+  usageCount   Int      @default(0)
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([title, category])
+  @@index([category, isActive])
+  @@index([difficulty])
+  @@map("prompt_assets")
+}

@@ -1,5 +1,7 @@
 # Env & Secrets — NEVER COMMIT
 .env
+.env.*
+!.env.example
 .env.local
 .env.development
 .env.production
@@ -35,6 +37,8 @@ public/storage/
 # IDE
 .idea/
 .vscode/settings.json
+.claude/
+.serena/
 *.swp
 *.swo
 *~
@@ -54,3 +58,4 @@ pnpm-debug.log*
 .turbo/
 coverage/
 .nyc_output/
+tsconfig.tsbuildinfo

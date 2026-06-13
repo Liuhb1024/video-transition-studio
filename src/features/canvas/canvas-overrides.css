@@ -1,0 +1,46 @@
+/* Handle 光标修正 + 热区增大 */
+.react-flow__handle {
+  cursor: crosshair !important;
+  width: 14px !important;
+  height: 14px !important;
+  border-radius: 50% !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.react-flow__handle::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+
+.react-flow__handle:hover {
+  transform: scale(1.5);
+  box-shadow: 0 0 10px rgba(148, 163, 184, 0.5);
+}
+
+/* 连线动画 */
+.react-flow__edge-path {
+  stroke-dasharray: 5 5;
+  animation: flowDash 0.5s linear infinite;
+}
+
+@keyframes flowDash {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+/* 选中边高亮 */
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: #ef4444 !important;
+  stroke-width: 3 !important;
+  stroke-dasharray: none !important;
+  animation: none !important;
+}
+
+/* 增大连接检测半径 */
+.react-flow__connection-line {
+  stroke: hsl(var(--primary));
+  stroke-width: 2;
+}

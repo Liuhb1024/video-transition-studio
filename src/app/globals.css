@@ -1,0 +1,189 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 45 25% 97%;
+  --foreground: 222 24% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 24% 11%;
+  --primary: 171 64% 28%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 32 39% 88%;
+  --secondary-foreground: 222 24% 11%;
+  --muted: 40 20% 91%;
+  --muted-foreground: 220 9% 40%;
+  --accent: 349 71% 58%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 73% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 40 16% 84%;
+  --input: 40 16% 84%;
+  --ring: 171 64% 28%;
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: 222 28% 7%;
+  --foreground: 210 20% 96%;
+  --card: 222 24% 11%;
+  --card-foreground: 210 20% 96%;
+  --primary: 171 55% 44%;
+  --primary-foreground: 222 28% 7%;
+  --secondary: 222 18% 16%;
+  --secondary-foreground: 210 20% 96%;
+  --muted: 222 16% 15%;
+  --muted-foreground: 215 14% 72%;
+  --accent: 349 62% 58%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 62% 52%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 222 14% 22%;
+  --input: 222 14% 22%;
+  --ring: 171 55% 44%;
+}
+
+* {
+  @apply border-border;
+}
+
+body {
+  @apply bg-background text-foreground;
+  font-feature-settings: "rlig" 1, "calt" 1;
+  background:
+    radial-gradient(circle at 12% 8%, hsl(var(--primary) / 0.12), transparent 28rem),
+    radial-gradient(circle at 85% 12%, hsl(var(--accent) / 0.10), transparent 26rem),
+    linear-gradient(135deg, hsl(var(--background)), hsl(42 34% 95%));
+}
+
+.dark body {
+  background:
+    radial-gradient(circle at 12% 8%, hsl(var(--primary) / 0.16), transparent 28rem),
+    radial-gradient(circle at 85% 12%, hsl(var(--accent) / 0.12), transparent 26rem),
+    linear-gradient(135deg, hsl(var(--background)), hsl(222 24% 9%));
+}
+
+@layer utilities {
+  .surface-grid {
+    background-image:
+      linear-gradient(hsl(var(--foreground) / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--foreground) / 0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  .noise-overlay {
+    position: relative;
+  }
+
+  .noise-overlay::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    opacity: 0.28;
+    background-image:
+      radial-gradient(circle at 1px 1px, hsl(var(--foreground) / 0.10) 1px, transparent 0);
+    background-size: 18px 18px;
+    mask-image: linear-gradient(to bottom, black, transparent 78%);
+  }
+
+  .dark .noise-overlay::before {
+    opacity: 0.18;
+  }
+
+  .motion-card {
+    @apply transition-all duration-300 ease-out;
+  }
+
+  .motion-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 50px hsl(var(--foreground) / 0.12);
+  }
+
+  .focus-glow {
+    @apply transition-[box-shadow,border-color,background-color] duration-200;
+  }
+
+  .focus-glow:focus,
+  .focus-glow:focus-visible {
+    box-shadow: 0 0 0 4px hsl(var(--primary) / 0.14);
+  }
+
+  .shimmer-button {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .shimmer-button::after {
+    content: "";
+    position: absolute;
+    inset: -120% auto -120% -45%;
+    width: 38%;
+    transform: rotate(18deg);
+    background: linear-gradient(90deg, transparent, hsl(var(--primary-foreground) / 0.42), transparent);
+    transition: left 0.7s ease;
+  }
+
+  .shimmer-button:hover::after {
+    left: 125%;
+  }
+
+  .soft-enter {
+    animation: soft-enter 0.65s ease both;
+  }
+
+  .float-pulse {
+    animation: float-pulse 2.8s ease-in-out infinite;
+  }
+
+  .status-pulse {
+    animation: status-pulse 1.6s ease-in-out infinite;
+  }
+
+  .skeleton-block {
+    @apply rounded-md bg-muted;
+    background-image: linear-gradient(90deg, transparent, hsl(var(--foreground) / 0.06), transparent);
+    background-size: 200% 100%;
+    animation: skeleton-shine 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes soft-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float-pulse {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.015);
+  }
+}
+
+@keyframes status-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.32);
+  }
+  50% {
+    box-shadow: 0 0 0 7px hsl(var(--primary) / 0);
+  }
+}
+
+@keyframes skeleton-shine {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
